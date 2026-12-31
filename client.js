@@ -4,7 +4,7 @@ window.__ModuleLoader__.load({
     const React = require('react')
     const ReactDOM = require('react-dom')
     const h = React.createElement
-    const { Fragment, useCallback, useEffect, useId, useRef, useState } = React
+    const { Fragment, useEffect, useId, useRef, useState } = React
 
     const NS = 'deepseekRubCost'
 
@@ -12,14 +12,40 @@ window.__ModuleLoader__.load({
       'cost.locale': 'en-US',
       'cost.numberLocale': 'en-US',
       'cost.pill': 'Spend {amount}',
-      'cost.pillAria': 'Session spend {amount}. Open the cost breakdown.',
+      'cost.pillAria': 'Session spend {amount}. Open the spend and balance breakdown.',
       'cost.pillPartial': 'Spend {amount}*',
-      'cost.pillAriaPartial': 'Session spend {amount} for priced models; some usage is not priced. Open the cost breakdown.',
-      'cost.title': 'Session cost',
+      'cost.pillAriaPartial': 'Session spend {amount} for priced models; some usage is not priced. Open the spend and balance breakdown.',
+      'cost.title': 'Spend and balance',
       'cost.estimate': 'Estimate at current DeepSeek tariffs and the Bank of Russia rate.',
+      'cost.accountSection': 'DeepSeek account',
+      'cost.sessionSection': 'This session',
+      'cost.balance': 'Account balance',
+      'cost.recharge': 'Recharge balance',
+      'cost.bonus': 'Bonus balance',
+      'cost.balanceUpdated': 'Balance checked',
+      'cost.balanceRateSource': 'Balance rate source',
+      'cost.balanceLoading': 'Balance is loading…',
+      'cost.balanceSignedOut': 'Sign in to DeepSeek to see the account balance.',
+      'cost.balanceUnavailable': 'The DeepSeek account service is unavailable.',
+      'cost.balanceFailed': 'Could not read the account balance. Try again later.',
+      'cost.balanceStale': 'Latest refresh failed; showing the last known balance from {time}.',
+      'cost.balancePartial': 'Some wallets were not converted because their CBR rate is unavailable.',
+      'cost.balancePill': 'Balance {amount}',
+      'cost.balancePillAria': 'DeepSeek account balance {amount}. Open the spend and balance breakdown.',
+      'cost.balancePillAriaStale': 'DeepSeek account balance {amount} from the last successful check; the latest refresh failed. Open the spend and balance breakdown.',
+      'cost.balancePillNoRate': 'Balance: rate unavailable',
+      'cost.balancePillNoRateAria': 'DeepSeek account balance could not be converted: the CBR rate is unavailable. Open the spend and balance breakdown.',
+      'cost.balancePillLoading': 'Balance is loading…',
+      'cost.balancePillLoadingAria': 'DeepSeek account balance is loading. Open the spend and balance breakdown.',
+      'cost.balancePillSignedOut': 'Balance: sign in',
+      'cost.balancePillSignedOutAria': 'DeepSeek account balance is unavailable because you are signed out. Open the spend and balance breakdown.',
+      'cost.balancePillUnavailable': 'Balance unavailable',
+      'cost.balancePillUnavailableAria': 'DeepSeek account balance is unavailable. Open the spend and balance breakdown.',
+      'cost.scopeNote': 'The account balance is shared across the whole account; spend covers only this session.',
       'cost.rateUnavailable': 'rate unavailable',
       'cost.notPriced': 'not priced',
       'cost.rate': 'CBR rate',
+      'cost.rateUsd': 'USD rate',
       'cost.rateSource': 'Rate source',
       'cost.tariffsAsOf': 'Tariffs as of',
       'cost.breakdown': 'By model and tariff',
@@ -29,7 +55,6 @@ window.__ModuleLoader__.load({
       'cost.cacheHit': 'Cache hit',
       'cost.cacheMiss': 'Cache miss',
       'cost.costCny': 'Cost, CNY',
-      'cost.model': 'Model',
       'cost.peak': 'peak',
       'cost.offPeak': 'off-peak',
       'cost.standard': 'standard',
@@ -39,23 +64,48 @@ window.__ModuleLoader__.load({
       'cost.million': 'M',
       'cost.thousand': 'K',
       'cost.noPricing': 'Token usage is present, but none of its models are in the DeepSeek tariff catalog.',
+      'cost.empty': 'No priced usage in this session yet.',
       'cost.rateLoading': 'The Bank of Russia rate is not loaded yet; CNY costs are still shown.',
-      'cost.allGood': 'The total is a RUB estimate; the panel below shows the underlying tokens, tariffs and rate.',
-      'cost.open': 'Open the cost breakdown',
     }
 
     const RU = {
       'cost.locale': 'ru-RU',
       'cost.numberLocale': 'ru-RU',
       'cost.pill': 'Расход {amount}',
-      'cost.pillAria': 'Расход сессии {amount}. Открыть расшифровку стоимости.',
+      'cost.pillAria': 'Расход сессии {amount}. Открыть сверку расхода и баланса.',
       'cost.pillPartial': 'Расход {amount}*',
-      'cost.pillAriaPartial': 'Расход сессии {amount} по оценённым моделям; часть расхода не оценена. Открыть расшифровку стоимости.',
-      'cost.title': 'Стоимость сессии',
-      'cost.estimate': 'Оценка по текущим тарифам DeepSeek и курсу Банка России.',
+      'cost.pillAriaPartial': 'Расход сессии {amount} по оценённым моделям; часть расхода не оценена. Открыть сверку расхода и баланса.',
+      'cost.title': 'Расход и баланс',
+      'cost.estimate': 'Оценка по текущим тарифам DeepSeek и курсам Банка России.',
+      'cost.accountSection': 'Аккаунт DeepSeek',
+      'cost.sessionSection': 'Эта сессия',
+      'cost.balance': 'Остаток на аккаунте',
+      'cost.recharge': 'Пополняемый остаток',
+      'cost.bonus': 'Бонусный остаток',
+      'cost.balanceUpdated': 'Баланс проверен',
+      'cost.balanceRateSource': 'Источник курса остатка',
+      'cost.balanceLoading': 'Баланс загружается…',
+      'cost.balanceSignedOut': 'Войдите в DeepSeek, чтобы видеть остаток аккаунта.',
+      'cost.balanceUnavailable': 'Сервис аккаунта DeepSeek недоступен.',
+      'cost.balanceFailed': 'Не удалось получить баланс аккаунта. Попробуйте позже.',
+      'cost.balanceStale': 'Последнее обновление не удалось; показан прежний остаток на {time}.',
+      'cost.balancePartial': 'Часть кошельков не пересчитана: для их валюты нет курса ЦБ.',
+      'cost.balancePill': 'Остаток {amount}',
+      'cost.balancePillAria': 'Остаток на аккаунте DeepSeek {amount}. Открыть сверку расхода и баланса.',
+      'cost.balancePillAriaStale': 'Остаток на аккаунте DeepSeek {amount} по последней успешной проверке; последнее обновление не удалось. Открыть сверку расхода и баланса.',
+      'cost.balancePillNoRate': 'Остаток: курс недоступен',
+      'cost.balancePillNoRateAria': 'Баланс аккаунта DeepSeek не пересчитан: курс ЦБ недоступен. Открыть сверку расхода и баланса.',
+      'cost.balancePillLoading': 'Остаток загружается…',
+      'cost.balancePillLoadingAria': 'Баланс аккаунта DeepSeek загружается. Открыть сверку расхода и баланса.',
+      'cost.balancePillSignedOut': 'Остаток: войдите',
+      'cost.balancePillSignedOutAria': 'Баланс аккаунта DeepSeek недоступен: войдите в DeepSeek. Открыть сверку расхода и баланса.',
+      'cost.balancePillUnavailable': 'Остаток недоступен',
+      'cost.balancePillUnavailableAria': 'Баланс аккаунта DeepSeek недоступен. Открыть сверку расхода и баланса.',
+      'cost.scopeNote': 'Баланс аккаунта общий для всех сессий; расход показан только по этой сессии.',
       'cost.rateUnavailable': 'курс недоступен',
       'cost.notPriced': 'не оценён',
       'cost.rate': 'Курс ЦБ',
+      'cost.rateUsd': 'Курс USD',
       'cost.rateSource': 'Источник курса',
       'cost.tariffsAsOf': 'Тарифы на',
       'cost.breakdown': 'По моделям и тарифам',
@@ -65,7 +115,6 @@ window.__ModuleLoader__.load({
       'cost.cacheHit': 'Из кэша',
       'cost.cacheMiss': 'Без кэша',
       'cost.costCny': 'Стоимость, CNY',
-      'cost.model': 'Модель',
       'cost.peak': 'пиковый',
       'cost.offPeak': 'льготный',
       'cost.standard': 'стандартный',
@@ -75,15 +124,17 @@ window.__ModuleLoader__.load({
       'cost.million': 'млн',
       'cost.thousand': 'тыс.',
       'cost.noPricing': 'Токены израсходованы, но ни одна из моделей не входит в каталог тарифов DeepSeek.',
+      'cost.empty': 'Оплачиваемого расхода в этой сессии пока нет.',
       'cost.rateLoading': 'Курс Банка России ещё не загружен; стоимость в юанях уже показана.',
-      'cost.allGood': 'Итог — оценка в рублях; ниже видны токены, тарифы и курс, по которым она получена.',
-      'cost.open': 'Открыть расшифровку стоимости',
     }
 
     const CSS = `
-.dsrc-anchor {
+.dsrc-group {
   display: inline-flex;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
+  max-width: 100%;
   font-size: calc(var(--dsh-content-font-size-secondary, 13px) - 1px);
   line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px));
 }
@@ -159,11 +210,19 @@ window.__ModuleLoader__.load({
 .dsrc-head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 16px;
   margin-bottom: 8px;
   color: var(--dsw-alias-label-primary);
   font-weight: 500;
+}
+.dsrc-head-figures {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .dsrc-title {
   display: inline-flex;
@@ -175,10 +234,6 @@ window.__ModuleLoader__.load({
   width: 14px;
   height: 14px;
   flex: none;
-}
-.dsrc-total {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .dsrc-rule {
   margin-bottom: 10px;
@@ -216,6 +271,15 @@ window.__ModuleLoader__.load({
   margin-bottom: 8px;
   color: var(--dsw-alias-label-primary);
   font-weight: 500;
+}
+.dsrc-subtitle {
+  margin: 12px 0 8px;
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+.dsrc-explainer {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
 }
 .dsrc-model {
   padding: 9px 0;
@@ -335,6 +399,24 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M6.4 4.7v6.6M6.4 5.1h1.8a1.75 1.75 0 0 1 0 3.5H6.4M5.3 9.9h3.8' }),
     )
 
+    const WALLET_ICON = h(
+      'svg',
+      {
+        viewBox: '0 0 16 16',
+        width: 14,
+        height: 14,
+        'aria-hidden': 'true',
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.35,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+      },
+      h('path', { d: 'M2.2 4.6h9.4a1.9 1.9 0 0 1 1.9 1.9v5.2a1.9 1.9 0 0 1-1.9 1.9H3.4a1.6 1.6 0 0 1-1.6-1.6V5.8a1.2 1.2 0 0 1 1.2-1.2' }),
+      h('path', { d: 'M2.2 6.8h11.3' }),
+      h('circle', { cx: 11.2, cy: 9.7, r: 0.9, fill: 'currentColor', stroke: 'none' }),
+    )
+
     function money(t, currency, value, maxDigits) {
       if (!Number.isFinite(value)) return '—'
       const digits = value > 0 && value < 1 ? maxDigits : 2
@@ -361,6 +443,18 @@ window.__ModuleLoader__.load({
       }).format(value)
     }
 
+    function formatCheckedAt(t, value) {
+      if (typeof value !== 'string') return null
+      const date = new Date(value)
+      if (!Number.isFinite(date.getTime())) return null
+      return new Intl.DateTimeFormat(t('cost.numberLocale'), {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(date)
+    }
+
     function formatTokens(t, value) {
       const locale = t('cost.numberLocale')
       if (value >= 1_000_000) {
@@ -385,20 +479,18 @@ window.__ModuleLoader__.load({
         const view = useProjection('deepseekRubCost')
         const [open, setOpen] = useState(false)
         const rootRef = useRef(null)
-        const buttonRef = useRef(null)
+        const openerRef = useRef(null)
         const panelRef = useRef(null)
         const instanceId = useId().replace(/[^\w-]/g, '')
         const anchorName = `--dsrc-${instanceId}`
         const panelId = `dsrc-panel-${instanceId}`
-
-        const close = useCallback(() => { setOpen(false) }, [])
 
         useEffect(() => {
           if (!open) return undefined
           const onKeyDown = (event) => {
             if (event.key === 'Escape') {
               setOpen(false)
-              buttonRef.current?.focus()
+              openerRef.current?.focus()
             }
           }
           const onPointerDown = (event) => {
@@ -415,16 +507,26 @@ window.__ModuleLoader__.load({
           }
         }, [open])
 
-        const hasUsage = view !== undefined && view !== null && view.has_usage === true
+        const hasView = view !== undefined && view !== null
         useEffect(() => {
-          if (open && !hasUsage) setOpen(false)
-        }, [open, hasUsage])
+          if (open && !hasView) setOpen(false)
+        }, [open, hasView])
         useEffect(() => {
           if (open) panelRef.current?.focus()
         }, [open])
 
-        if (!hasUsage) return null
+        if (!hasView) return null
 
+        const toggle = (event) => {
+          if (open) {
+            setOpen(false)
+            return
+          }
+          openerRef.current = event.currentTarget
+          setOpen(true)
+        }
+
+        const hasUsage = view.has_usage === true
         const models = Array.isArray(view.models) ? view.models : []
         const unpriced = view.unpriced ?? { models: [], tokens: { total: 0 } }
         const exchange = view.exchange_rate
@@ -435,12 +537,14 @@ window.__ModuleLoader__.load({
           : view.cost_rub !== null && view.cost_rub !== undefined
             ? `≈ ${formatRub(tr, view.cost_rub)}`
             : tr('cost.rateUnavailable')
-        const displayAmount = partial ? `${amount}*` : amount
         const pillLabel = tr(partial ? 'cost.pillPartial' : 'cost.pill', { amount })
         const ariaLabel = tr(partial ? 'cost.pillAriaPartial' : 'cost.pillAria', { amount })
         const rateText = exchange === null || exchange === undefined
           ? tr('cost.rateUnavailable')
           : `1 CNY = ${exactRate(tr, exchange.CNY_to_RUB)} ₽`
+        const rateUsdText = exchange !== null && exchange !== undefined && Number.isFinite(exchange.USD_to_RUB)
+          ? `1 USD = ${exactRate(tr, exchange.USD_to_RUB)} ₽`
+          : null
 
         const rows = [
           [tr('cost.tokens'), formatTokens(tr, view.tokens.total)],
@@ -450,7 +554,144 @@ window.__ModuleLoader__.load({
           [tr('cost.completion'), formatTokens(tr, view.tokens.completion)],
           [tr('cost.costCny'), formatCny(tr, view.cost_cny)],
           [tr('cost.rate'), rateText],
+          ...(rateUsdText === null ? [] : [[tr('cost.rateUsd'), rateUsdText]]),
         ]
+
+        const balance = view.balance !== null && typeof view.balance === 'object'
+          ? view.balance
+          : { status: 'unavailable' }
+        const balanceReady = balance.status === 'ready' || balance.status === 'stale'
+        const balanceStale = balance.status === 'stale'
+        const balanceTime = formatCheckedAt(tr, balance.updated_at)
+        const totalBalanceFinite = Number.isFinite(balance.total_rub)
+        const balanceAmount = totalBalanceFinite
+          ? `≈ ${formatRub(tr, balance.total_rub)}`
+          : tr('cost.rateUnavailable')
+        let balancePillLabel
+        let balanceAriaLabel
+        if (balanceReady && totalBalanceFinite) {
+          balancePillLabel = `${tr('cost.balancePill', { amount: balanceAmount })}${balanceStale ? '*' : ''}`
+          balanceAriaLabel = tr(balanceStale ? 'cost.balancePillAriaStale' : 'cost.balancePillAria', { amount: balanceAmount })
+        } else if (balanceReady) {
+          balancePillLabel = tr('cost.balancePillNoRate')
+          balanceAriaLabel = tr('cost.balancePillNoRateAria')
+        } else if (balance.status === 'loading') {
+          balancePillLabel = tr('cost.balancePillLoading')
+          balanceAriaLabel = tr('cost.balancePillLoadingAria')
+        } else if (balance.status === 'signed-out') {
+          balancePillLabel = tr('cost.balancePillSignedOut')
+          balanceAriaLabel = tr('cost.balancePillSignedOutAria')
+        } else {
+          balancePillLabel = tr('cost.balancePillUnavailable')
+          balanceAriaLabel = tr('cost.balancePillUnavailableAria')
+        }
+        const balanceMessageKey = {
+          loading: 'cost.balanceLoading',
+          'signed-out': 'cost.balanceSignedOut',
+          unavailable: 'cost.balanceUnavailable',
+          failed: 'cost.balanceFailed',
+        }[balance.status] ?? 'cost.balanceFailed'
+        const balanceRows = []
+        if (balanceReady) {
+          balanceRows.push([tr('cost.balance'), `${balanceAmount}${balanceStale ? '*' : ''}`])
+          if (Number.isFinite(balance.recharge_rub)) {
+            balanceRows.push([tr('cost.recharge'), `≈ ${formatRub(tr, balance.recharge_rub)}`])
+          }
+          if (Number.isFinite(balance.bonus_rub) && balance.bonus_rub > 0) {
+            balanceRows.push([tr('cost.bonus'), `≈ ${formatRub(tr, balance.bonus_rub)}`])
+          }
+          if (balanceTime !== null) {
+            balanceRows.push([tr('cost.balanceUpdated'), balanceTime])
+          }
+        }
+
+        const accountSection = h(
+          'div',
+          { className: 'dsrc-section' },
+          h('div', { className: 'dsrc-section-title' }, tr('cost.accountSection')),
+          balanceReady
+            ? h(
+                Fragment,
+                null,
+                h(
+                  'dl',
+                  { className: 'dsrc-grid' },
+                  balanceRows.flatMap(([label, value]) => [
+                    h('dt', { key: `dt-${label}` }, label),
+                    h('dd', { key: `dd-${label}` }, value),
+                  ]),
+                ),
+                balanceStale && h(
+                  'p',
+                  { className: 'dsrc-note' },
+                  tr('cost.balanceStale', { time: balanceTime ?? '—' }),
+                ),
+                !totalBalanceFinite && h('p', { className: 'dsrc-note' }, tr('cost.balancePartial')),
+                balanceReady && balanceStale && typeof balance.source === 'string' && h(
+                  'p',
+                  { className: 'dsrc-source' },
+                  `${tr('cost.balanceRateSource')}: ${balance.source}`,
+                ),
+              )
+            : h('p', { className: 'dsrc-explainer' }, tr(balanceMessageKey)),
+        )
+
+        const sessionSection = h(
+          'div',
+          { className: 'dsrc-section' },
+          h('div', { className: 'dsrc-section-title' }, tr('cost.sessionSection')),
+          hasUsage
+            ? h(
+                Fragment,
+                null,
+                h(
+                  'dl',
+                  { className: 'dsrc-grid' },
+                  rows.flatMap(([label, value]) => [
+                    h('dt', { key: `dt-${label}` }, label),
+                    h('dd', { key: `dd-${label}` }, value),
+                  ]),
+                ),
+                priced
+                  ? h(
+                      Fragment,
+                      null,
+                      h('div', { className: 'dsrc-subtitle' }, tr('cost.breakdown')),
+                      models.map(group => h(
+                        'div',
+                        { className: 'dsrc-model', key: `${group.model}|${group.tier}` },
+                        h(
+                          'div',
+                          { className: 'dsrc-model-head' },
+                          h('span', { className: 'dsrc-model-name' }, group.model),
+                          h('span', { className: 'dsrc-chip' }, tierLabel(tr, group)),
+                        ),
+                        h(
+                          'div',
+                          { className: 'dsrc-model-money' },
+                          h('span', null, group.cost_rub === null ? tr('cost.rateUnavailable') : `≈ ${formatRub(tr, group.cost_rub.total)}`),
+                          h('span', { className: 'dsrc-model-cny' }, formatCny(tr, group.cost_cny.total)),
+                        ),
+                        h(
+                          'div',
+                          { className: 'dsrc-model-meta' },
+                          `${tr('cost.tokens')}: ${formatTokens(tr, group.total_tokens)} · ${tr('cost.prompt')}: ${formatTokens(tr, group.prompt_tokens)} · ${tr('cost.cacheHit')}: ${formatTokens(tr, group.hit_tokens)} · ${tr('cost.completion')}: ${formatTokens(tr, group.completion_tokens)}`,
+                        ),
+                      )),
+                    )
+                  : h('p', { className: 'dsrc-note' }, tr('cost.noPricing')),
+                unpriced.tokens.total > 0 && h(
+                  'p',
+                  { className: 'dsrc-note' },
+                  tr('cost.unpricedSummary', {
+                    tokens: formatTokens(tr, unpriced.tokens.total),
+                    models: unpriced.models.join(', ') || '—',
+                  }),
+                ),
+                view.cost_rub === null && h('p', { className: 'dsrc-note' }, tr('cost.rateLoading')),
+              )
+            : h('p', { className: 'dsrc-explainer' }, tr('cost.empty')),
+        )
 
         return h(
           Fragment,
@@ -459,14 +700,13 @@ window.__ModuleLoader__.load({
             'span',
             {
               ref: rootRef,
-              className: 'dsrc-anchor',
+              className: 'dsrc-group',
               style: { anchorName },
-              'data-deepseek-rub-cost': 'pill',
+              'data-deepseek-rub-cost': 'controls',
             },
-            h(
+            hasUsage && h(
               'button',
               {
-                ref: buttonRef,
                 type: 'button',
                 className: 'dsrc-pill',
                 'aria-label': ariaLabel,
@@ -474,10 +714,27 @@ window.__ModuleLoader__.load({
                 'aria-expanded': open,
                 'aria-controls': open ? panelId : undefined,
                 title: ariaLabel,
-                onClick: () => { setOpen(value => !value) },
+                onClick: toggle,
+                'data-deepseek-rub-cost': 'spend-pill',
               },
               ICON,
               h('span', { className: 'dsrc-label' }, pillLabel),
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'dsrc-pill',
+                'aria-label': balanceAriaLabel,
+                'aria-haspopup': 'dialog',
+                'aria-expanded': open,
+                'aria-controls': open ? panelId : undefined,
+                title: balanceAriaLabel,
+                onClick: toggle,
+                'data-deepseek-rub-cost': 'balance-pill',
+              },
+              WALLET_ICON,
+              h('span', { className: 'dsrc-label' }, balancePillLabel),
             ),
           ),
           open && ReactDOM.createPortal(
@@ -497,56 +754,19 @@ window.__ModuleLoader__.load({
                 'div',
                 { className: 'dsrc-head' },
                 h('span', { className: 'dsrc-title' }, ICON, tr('cost.title')),
-                h('strong', { className: 'dsrc-total' }, displayAmount),
+                h(
+                  'span',
+                  { className: 'dsrc-head-figures' },
+                  hasUsage && h('span', null, pillLabel),
+                  h('span', null, balancePillLabel),
+                ),
               ),
               h('div', { className: 'dsrc-rule' }),
               h('p', { className: 'dsrc-sub' }, tr('cost.estimate')),
-              h(
-                'dl',
-                { className: 'dsrc-grid' },
-                rows.flatMap(([label, value]) => [
-                  h('dt', { key: `dt-${label}` }, label),
-                  h('dd', { key: `dd-${label}` }, value),
-                ]),
-              ),
-              priced
-                ? h(
-                    'div',
-                    { className: 'dsrc-section' },
-                    h('div', { className: 'dsrc-section-title' }, tr('cost.breakdown')),
-                    models.map(group => h(
-                      'div',
-                      { className: 'dsrc-model', key: `${group.model}|${group.tier}` },
-                      h(
-                        'div',
-                        { className: 'dsrc-model-head' },
-                        h('span', { className: 'dsrc-model-name' }, group.model),
-                        h('span', { className: 'dsrc-chip' }, tierLabel(tr, group)),
-                      ),
-                      h(
-                        'div',
-                        { className: 'dsrc-model-money' },
-                        h('span', null, group.cost_rub === null ? tr('cost.rateUnavailable') : `≈ ${formatRub(tr, group.cost_rub.total)}`),
-                        h('span', { className: 'dsrc-model-cny' }, formatCny(tr, group.cost_cny.total)),
-                      ),
-                      h(
-                        'div',
-                        { className: 'dsrc-model-meta' },
-                        `${tr('cost.tokens')}: ${formatTokens(tr, group.total_tokens)} · ${tr('cost.prompt')}: ${formatTokens(tr, group.prompt_tokens)} · ${tr('cost.cacheHit')}: ${formatTokens(tr, group.hit_tokens)} · ${tr('cost.completion')}: ${formatTokens(tr, group.completion_tokens)}`,
-                      ),
-                    )),
-                  )
-                : h('p', { className: 'dsrc-note' }, tr('cost.noPricing')),
-              unpriced.tokens.total > 0 && h(
-                'p',
-                { className: 'dsrc-note' },
-                tr('cost.unpricedSummary', {
-                  tokens: formatTokens(tr, unpriced.tokens.total),
-                  models: unpriced.models.join(', ') || '—',
-                }),
-              ),
-              view.cost_rub === null && h('p', { className: 'dsrc-note' }, tr('cost.rateLoading')),
-              h('p', { className: 'dsrc-foot' }, tr('cost.footnote')),
+              accountSection,
+              sessionSection,
+              h('p', { className: 'dsrc-foot' }, tr('cost.scopeNote')),
+              h('p', { className: 'dsrc-source' }, tr('cost.footnote')),
               exchange !== null && exchange !== undefined && h(
                 'p',
                 { className: 'dsrc-source' },

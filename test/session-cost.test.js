@@ -220,12 +220,57 @@ test('assistant attempts use the model from the latest request header', () => {
   assert.deepEqual(state.buckets['deepseek-v4-pro|peak'], { hit: 0, miss: 1_000_000, output: 0 })
 })
 
-test('invalid usage and unrelated events leave the state reference unchanged', () => {
+test('invalid usage does not change cost buckets but advances the revision', () => {
   const state = initialSessionCostState()
-  assert.equal(applySessionCost(state, { type: 'turn/start', time: PEAK, data: {} }), state)
-  assert.equal(applySessionCost(state, message('deepseek-flash', undefined)), state)
-  assert.equal(applySessionCost(state, message('deepseek-flash', { inputTokens: -1, outputTokens: 0 })), state)
-  assert.equal(applySessionCost(state, message('deepseek-flash', { inputTokens: 1, outputTokens: 1.5 })), state)
+  for (const event of [
+    message('deepseek-flash', undefined),
+    message('deepseek-flash', { inputTokens: -1, outputTokens: 0 }),
+    message('deepseek-flash', { inputTokens: 1, outputTokens: 1.5 }),
+  ]) {
+    const next = applySessionCost(state, event)
+    assert.notEqual(next, state)
+    assert.equal(next.revision, state.revision + 1)
+    assert.deepEqual(next.buckets, {})
+  }
+})
+
+test('unrelated events keep the state reference while lifecycle events advance the revision', () => {
+  const state = initialSessionCostState()
+  assert.equal(applySessionCost(state, { type: 'session/title', time: PEAK, data: {} }), state)
+  assert.equal(applySessionCost(state, { type: 'step/start', time: PEAK, data: {} }), state)
+
+  let next = state
+  for (const type of ['turn/start', 'user/message', 'tool/result', 'step/end', 'turn/end']) {
+    next = applySessionCost(next, { type, time: PEAK, data: {} })
+  }
+  assert.equal(next.revision, 5)
+  assert.deepEqual(next.buckets, {})
+  assert.equal(next.last, null)
+})
+
+test('request headers and retry notifications advance the revision for fresh balance views', () => {
+  const state = initialSessionCostState()
+  const first = applySessionCost(state, {
+    type: 'request/header',
+    time: PEAK,
+    data: { header: { config: { model: 'deepseek-flash', provider: 'deepseek-account' } } },
+  })
+  assert.equal(first.revision, 1)
+  assert.equal(first.currentModel, 'deepseek-flash')
+  const sameModel = applySessionCost(first, {
+    type: 'request/header',
+    time: PEAK,
+    data: { header: { config: { model: 'deepseek-flash', provider: 'deepseek-account' } } },
+  })
+  assert.notEqual(sameModel, first)
+  assert.equal(sameModel.revision, 2)
+  assert.equal(sameModel.currentModel, 'deepseek-flash')
+  const retry = applySessionCost(sameModel, {
+    type: 'llm/retry-started',
+    time: PEAK,
+    data: { turn: 1, step: 1 },
+  })
+  assert.equal(retry.revision, 3)
 })
 
 test('the view prices buckets with their own tier and converts the total at the supplied rate', () => {
@@ -274,6 +319,24 @@ test('the view sums mixed models and marks legacy groups as historical', () => {
   close(view.cost_rub, 30 * RATE.CNY_to_RUB)
 })
 
+test('the view carries the account balance snapshot and the USD rate when available', () => {
+  const state = fold([message('deepseek-flash', usage({ miss: 1_000_000 }))])
+  const balance = {
+    status: 'ready',
+    total_rub: 1051.5,
+    recharge_rub: 900,
+    bonus_rub: 151.5,
+    wallets: [{ kind: 'recharge', currency: 'CNY', balance: 72.4, balance_rub: 900, priced: true }],
+    updated_at: '2026-12-31T18:00:00.000Z',
+    source: RATE.source,
+  }
+  const view = buildSessionCostView(state, { ...RATE, USD_to_RUB: 83.0028 }, balance)
+
+  assert.equal(view.exchange_rate.USD_to_RUB, 83.0028)
+  assert.deepEqual(view.balance, balance)
+  assert.equal(buildSessionCostView(state, RATE).balance, null)
+})
+
 test('the view reports missing or invalid exchange rates without inventing a RUB value', () => {
   const state = fold([message('deepseek-flash', usage({ miss: 1_000_000 }))])
   for (const rate of [null, undefined, { CNY_to_RUB: 0, source: 'x', updated_at: 'y' }, { CNY_to_RUB: '12', source: 'x', updated_at: 'y' }]) {
@@ -287,10 +350,11 @@ test('the view reports missing or invalid exchange rates without inventing a RUB
 
 test('the projection definition exposes the expected wire contract and stable view memo', () => {
   let rate = RATE
-  const definition = createSessionCostProjection({ getRate: () => rate })
+  let balance = null
+  const definition = createSessionCostProjection({ getRate: () => rate, getBalanceSnapshot: () => balance })
   assert.equal(definition.key, SESSION_COST_PROJECTION_KEY)
   assert.equal(definition.wire.summary, false)
-  assert.equal(definition.stateVersion, 1)
+  assert.equal(definition.stateVersion, 2)
   assert.equal(typeof definition.stateSchema.parse, 'function')
   assert.equal(typeof definition.wire.viewSchema.parse, 'function')
 
@@ -303,4 +367,10 @@ test('the projection definition exposes the expected wire contract and stable vi
   const second = definition.wire.view(state)
   assert.notEqual(second, first)
   close(second.cost_rub, 26)
+
+  assert.equal(definition.wire.view(state), second, 'unchanged state, rate and balance keep the same view')
+  balance = { status: 'ready', total_rub: 500 }
+  const third = definition.wire.view(state)
+  assert.notEqual(third, second)
+  assert.deepEqual(third.balance, balance)
 })

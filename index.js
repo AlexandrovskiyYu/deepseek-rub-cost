@@ -6,6 +6,7 @@
  */
 
 import { createCnyRubRateProvider } from './lib/cbr.js'
+import { accountClientMetadata, createBalanceTracker } from './lib/balance.js'
 import {
   calculateCost,
   MODEL_NAMES,
@@ -20,6 +21,19 @@ export const inject = ['tools', 'sessionProjections']
 
 /** How often the Host checks whether the six-hour rate cache needs refresh. */
 const RATE_REFRESH_POLL_MS = 5 * 60 * 1000
+const BALANCE_REFRESH_POLL_MS = 5 * 60 * 1000
+const BALANCE_REFRESH_MIN_INTERVAL_MS = 10 * 1000
+const BALANCE_STARTUP_WAIT_MS = 1_500
+const PLUGIN_VERSION = '1.2.0'
+const BALANCE_EVENT_TYPES = new Set([
+  'turn/start',
+  'turn/end',
+  'user/message',
+  'request/header',
+  'assistant/message',
+  'step/end',
+  'tool/result',
+])
 
 const COST_OBJECT_SCHEMA = {
   type: 'object',
@@ -189,16 +203,102 @@ export function createCostTool(getRate = createCnyRubRateProvider()) {
   }
 }
 
+const ACCOUNT_BALANCE_DESCRIPTION =
+  'Refresh and return the signed-in DeepSeek account wallet balance and compare it with the current '
+  + "session's estimated spend. DSH's DeepSeek account service supplies recharge and bonus wallets in "
+  + 'CNY/USD without exposing credentials; each wallet is converted to RUB at the official Bank of Russia '
+  + 'rate. The account balance is account-wide, while session spend covers only the calling session and is '
+  + 'an estimate at current DeepSeek tariffs. Returns status signed-out, unavailable, failed, ready, or '
+  + 'stale (the last known balance after a failed refresh). If the session contains a model outside the '
+  + 'DeepSeek tariff catalog, session_spend.partial is true and session_spend.unpriced names the excluded '
+  + 'models and tokens. The Platform request can take up to 30 seconds; '
+  + 'this tool does not accept or return account tokens and does not replace the official DeepSeek statement.'
+
 /**
- * Register the tool and the Session cost projection.
+ * Build the account-balance reconciliation tool. It is separate from
+ * token_cost_rub because it reads the signed-in account and may perform a
+ * network request through the DSH account service.
  *
- * The initial rate fetch is awaited so the first projection view can price
- * usage in rubles; a failure doesn't prevent the tool or projection from
- * registering. The five-minute poll reuses the provider's six-hour cache and
- * retries sooner when the initial fetch failed.
+ * @param {{
+ *   refreshBalance: () => Promise<any>,
+ *   getRateSnapshot: () => ({ CNY_to_RUB: number, USD_to_RUB?: number, source: string, updated_at: string } | null),
+ *   getSessionView: (session: any) => (object | null),
+ * }} dependencies
+ */
+export function createAccountBalanceTool({ refreshBalance, getRateSnapshot, getSessionView }) {
+  return {
+    name: 'deepseek_account_balance',
+    description: ACCOUNT_BALANCE_DESCRIPTION,
+    parameters: { type: 'object', additionalProperties: false, properties: {} },
+    host: 'independent',
+    output: {
+      schema: { type: 'object', additionalProperties: true, properties: {} },
+      render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+    },
+    async execute(_args, exec) {
+      const account = await refreshBalance()
+      const rate = getRateSnapshot()
+      const session = exec?.agent?.session
+      const view = session === undefined || typeof getSessionView !== 'function' ? null : getSessionView(session)
+
+      let exchangeRate = null
+      if (rate && Number.isFinite(rate.CNY_to_RUB) && rate.CNY_to_RUB > 0) {
+        exchangeRate = {
+          CNY_to_RUB: rate.CNY_to_RUB,
+          ...(Number.isFinite(rate.USD_to_RUB) && rate.USD_to_RUB > 0 ? { USD_to_RUB: rate.USD_to_RUB } : {}),
+          source: rate.source,
+          updated_at: rate.updated_at,
+        }
+      }
+
+      return {
+        checked_at: new Date().toISOString(),
+        account_balance: account,
+        session_spend: view === null || view === undefined
+          ? null
+          : {
+              spent_rub: view.cost_rub,
+              spent_cny: view.cost_cny,
+              tokens: view.tokens,
+              partial: (view.unpriced?.tokens?.total ?? 0) > 0,
+              unpriced: view.unpriced ?? {
+                models: [],
+                tokens: { prompt: 0, completion: 0, total: 0 },
+              },
+            },
+        exchange_rate: exchangeRate,
+      }
+    },
+  }
+}
+
+function waitBriefly(promise, milliseconds) {
+  return new Promise((resolve) => {
+    let settled = false
+    let timer
+    const finish = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve()
+    }
+    timer = setTimeout(finish, milliseconds)
+    timer.unref?.()
+    promise.then(finish, finish)
+  })
+}
+
+/**
+ * Register both tools, the Session cost projection and account-balance refresh.
+ *
+ * The initial CBR fetch is awaited so the first projection view can price
+ * usage in rubles. The first account-balance request starts after it and is
+ * allowed to finish within a short startup budget; if the Platform is slower,
+ * the indicator shows "loading" and picks up the result at the next Session
+ * event. A failure in either lookup never prevents tool/projection registration.
  *
  * @param {import('@deepseek-ai/cordis').Context} ctx
- * @param {(signal?: AbortSignal) => Promise<{ CNY_to_RUB: number, source: string, updated_at: string }>} [getRawRate]
+ * @param {(signal?: AbortSignal) => Promise<{ CNY_to_RUB: number, USD_to_RUB?: number, source: string, updated_at: string }>} [getRawRate]
  */
 export async function installCostPlugin(ctx, getRawRate = createCnyRubRateProvider({ timeoutMs: 3_000 })) {
   let latestRate = null
@@ -221,17 +321,69 @@ export async function installCostPlugin(ctx, getRawRate = createCnyRubRateProvid
     await getRate()
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    console.warn(`[${name}] initial CNY→RUB rate unavailable; the UI will show the rate as loading: ${message}`)
+    console.warn(`[${name}] initial CBR rates unavailable; the UI will show RUB as loading: ${message}`)
   }
 
-  const timer = setInterval(() => {
+  const account = typeof ctx.get === 'function' ? ctx.get('deepseekAccount') : undefined
+  const hasAccountBalance = account !== null && account !== undefined && typeof account.getBalance === 'function'
+  let lastBalanceRequestAt = 0
+  const balanceTracker = createBalanceTracker({
+    readBalance: hasAccountBalance
+      ? () => account.getBalance(accountClientMetadata({ version: PLUGIN_VERSION, locale: 'ru' }))
+      : undefined,
+    getRates: () => getRate(),
+    getRateSnapshot: () => latestRate,
+  })
+  const getBalanceSnapshot = () => balanceTracker.getSnapshot()
+
+  const requestBalanceRefresh = async ({ force = false } = {}) => {
+    const current = balanceTracker.getSnapshot()
+    const now = Date.now()
+    if (!force && current.status !== 'loading' && now - lastBalanceRequestAt < BALANCE_REFRESH_MIN_INTERVAL_MS) {
+      return current
+    }
+    lastBalanceRequestAt = now
+    return balanceTracker.refresh()
+  }
+
+  const initialBalance = requestBalanceRefresh({ force: true })
+  await waitBriefly(initialBalance, BALANCE_STARTUP_WAIT_MS)
+
+  const rateTimer = setInterval(() => {
     void getRate().catch(() => {})
   }, RATE_REFRESH_POLL_MS)
-  timer.unref?.()
-  ctx.effect(() => () => clearInterval(timer))
+  rateTimer.unref?.()
+  const balanceTimer = hasAccountBalance
+    ? setInterval(() => { void requestBalanceRefresh({ force: true }) }, BALANCE_REFRESH_POLL_MS)
+    : undefined
+  balanceTimer?.unref?.()
+  ctx.effect(() => () => {
+    clearInterval(rateTimer)
+    if (balanceTimer !== undefined) clearInterval(balanceTimer)
+  })
 
   ctx.effect(() => ctx.tools.register(createCostTool(getRate)))
-  await ctx.sessionProjections.register(createSessionCostProjection({ getRate: () => latestRate }))
+  ctx.effect(() => ctx.tools.register(createAccountBalanceTool({
+    refreshBalance: () => requestBalanceRefresh({ force: true }),
+    getRateSnapshot: () => latestRate,
+    getSessionView: (session) => {
+      try {
+        const snapshot = ctx.sessionProjections.getProjections(session, ['deepseekRubCost'])
+        return snapshot.values.deepseekRubCost ?? null
+      } catch {
+        return null
+      }
+    },
+  })))
+
+  ctx.on('session/event', (_session, event) => {
+    if (BALANCE_EVENT_TYPES.has(event?.type)) void requestBalanceRefresh()
+  })
+
+  await ctx.sessionProjections.register(createSessionCostProjection({
+    getRate: () => latestRate,
+    getBalanceSnapshot,
+  }))
 }
 
 /**

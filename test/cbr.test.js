@@ -4,8 +4,10 @@ import assert from 'node:assert/strict'
 import {
   CBR_DAILY_XML_URL,
   createCnyRubRateProvider,
+  fetchCbrRates,
   fetchCnyRubRate,
   parseCbrCnyRate,
+  parseCbrUsdRate,
 } from '../lib/cbr.js'
 
 const XML = [
@@ -25,6 +27,23 @@ test('CBR XML parser extracts the official CNY quote and effective date', () => 
     value: 12.4264,
     effectiveDate: '2026-12-31',
   })
+})
+
+test('CBR XML parser extracts the official USD quote and checks its own currency', () => {
+  assert.deepEqual(parseCbrUsdRate(XML), {
+    rate: 83.0028,
+    nominal: 1,
+    value: 83.0028,
+    effectiveDate: '2026-12-31',
+  })
+  assert.throws(
+    () => parseCbrUsdRate(XML.replace('<CharCode>USD</CharCode>', '<CharCode>XXX</CharCode>')),
+    /does not contain a USD quote/,
+  )
+  assert.throws(
+    () => parseCbrUsdRate(XML.replace('<Value>83,0028</Value>', '<Value>bad</Value>')),
+    /invalid Value/,
+  )
 })
 
 test('CBR XML parser normalizes a quote with a non-unit nominal', () => {
@@ -69,6 +88,30 @@ test('fetches the daily CBR XML and returns the required exchange-rate shape', a
   assert.match(result.source, /2026-12-31/)
   assert.equal(result.updated_at, '2026-12-31T08:00:00.000Z')
   assert.match(result.updated_at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+})
+
+test('fetchCbrRates returns both CNY and USD quotes from the same CBR request', async () => {
+  let calls = 0
+  const fetchImpl = async () => {
+    calls++
+    return new Response(XML, { status: 200 })
+  }
+  const rates = await fetchCbrRates({ fetchImpl, now: () => FIXED_NOW })
+
+  assert.equal(calls, 1)
+  assert.equal(rates.CNY_to_RUB, 12.4264)
+  assert.equal(rates.USD_to_RUB, 83.0028)
+  assert.match(rates.source, /2026-12-31/)
+  assert.equal(rates.updated_at, '2026-12-31T08:00:00.000Z')
+})
+
+test('a feed without USD fails instead of producing a partial two-currency quote', async () => {
+  const withoutUsd = XML.replace(/<Valute ID="R01235">[\s\S]*?<\/Valute>/, '')
+  const fetchImpl = async () => new Response(withoutUsd, { status: 200 })
+  await assert.rejects(
+    () => fetchCbrRates({ fetchImpl, now: () => FIXED_NOW }),
+    /does not contain a USD quote/,
+  )
 })
 
 test('HTTP failures are reported and never produce a fabricated rate', async () => {

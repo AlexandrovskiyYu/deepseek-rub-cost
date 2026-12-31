@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
+  createAccountBalanceTool,
   createCostTool,
   inject,
   INPUT_SCHEMA,
@@ -160,11 +161,83 @@ test('input and output schemas use raw JSON Schema required arrays and known typ
   assert.deepEqual(OUTPUT_SCHEMA.properties.cost_cny.required, ['prompt', 'completion', 'total'])
 })
 
-test('installCostPlugin registers the tool, the projection and effect-owned cleanup', async () => {
-  let disposed = false
+test('the account balance tool returns the refreshed balance, session spend and CBR rates', async () => {
+  const balance = {
+    status: 'ready',
+    total_rub: 1242.64,
+    recharge_rub: 1242.64,
+    bonus_rub: 0,
+    wallets: [{ kind: 'recharge', currency: 'CNY', balance: 100, balance_rub: 1242.64, priced: true }],
+    updated_at: '2026-12-31T18:00:00.000Z',
+    source: RATE.source,
+  }
+  let refreshed = 0
+  const tool = createAccountBalanceTool({
+    refreshBalance: async () => { refreshed++; return balance },
+    getRateSnapshot: () => ({ ...RATE, USD_to_RUB: 83.0028 }),
+    getSessionView: () => ({
+      cost_rub: 50,
+      cost_cny: 4,
+      tokens: { prompt: 1000, completion: 100, total: 1100, hit: 600, miss: 400 },
+      unpriced: {
+        models: ['future-model'],
+        tokens: { prompt: 500, completion: 0, total: 500 },
+      },
+    }),
+  })
+
+  assert.equal(tool.name, 'deepseek_account_balance')
+  assert.deepEqual(tool.parameters, { type: 'object', additionalProperties: false, properties: {} })
+  const result = await tool.execute({}, { agent: { session: {} } })
+  assert.equal(refreshed, 1)
+  assert.match(result.checked_at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  assert.deepEqual(result.account_balance, balance)
+  assert.deepEqual(result.session_spend, {
+    spent_rub: 50,
+    spent_cny: 4,
+    tokens: { prompt: 1000, completion: 100, total: 1100, hit: 600, miss: 400 },
+    partial: true,
+    unpriced: {
+      models: ['future-model'],
+      tokens: { prompt: 500, completion: 0, total: 500 },
+    },
+  })
+  assert.equal(result.exchange_rate.CNY_to_RUB, RATE.CNY_to_RUB)
+  assert.equal(result.exchange_rate.USD_to_RUB, 83.0028)
+  assert.match(JSON.parse(tool.output.render({}, result)[0].text).account_balance.status, /ready/)
+
+  const withoutSession = await tool.execute({}, {})
+  assert.equal(withoutSession.session_spend, null)
+  assert.equal(refreshed, 2)
+})
+
+test('the account balance tool reports missing rates without inventing an exchange rate', async () => {
+  const tool = createAccountBalanceTool({
+    refreshBalance: async () => ({ status: 'signed-out', total_rub: null, wallets: [] }),
+    getRateSnapshot: () => null,
+    getSessionView: () => null,
+  })
+  const result = await tool.execute({}, {})
+  assert.equal(result.account_balance.status, 'signed-out')
+  assert.equal(result.exchange_rate, null)
+  assert.equal(result.session_spend, null)
+})
+
+test('installCostPlugin registers both tools, the projection, balance refresh and cleanup', async () => {
+  let disposed = 0
   let projectionRegistered
-  let registered
+  let sessionListener
+  const registered = []
   const disposers = []
+  const account = {
+    async getBalance() {
+      return {
+        status: 'ready',
+        value: [{ currency: 'CNY', balance: '100' }],
+        bonusWallets: [],
+      }
+    },
+  }
   const ctx = {
     effect(factory) {
       const result = factory()
@@ -173,9 +246,9 @@ test('installCostPlugin registers the tool, the projection and effect-owned clea
     },
     tools: {
       register(tool) {
-        registered = tool
+        registered.push(tool)
         return () => {
-          disposed = true
+          disposed++
         }
       },
     },
@@ -185,15 +258,29 @@ test('installCostPlugin registers the tool, the projection and effect-owned clea
         return { dispose: async () => {} }
       },
     },
+    get(name) {
+      return name === 'deepseekAccount' ? account : undefined
+    },
+    on(eventName, listener) {
+      if (eventName === 'session/event') sessionListener = listener
+      return () => {}
+    },
   }
 
-  await installCostPlugin(ctx, async () => RATE)
-  assert.equal(registered.name, 'token_cost_rub')
-  assert.equal(registered.host, 'independent')
-  assert.equal(typeof registered.execute, 'function')
+  await installCostPlugin(ctx, async () => ({ ...RATE, USD_to_RUB: 83.0028 }))
+  assert.deepEqual(registered.map(tool => tool.name), ['token_cost_rub', 'deepseek_account_balance'])
+  for (const tool of registered) {
+    assert.equal(tool.host, 'independent')
+    assert.equal(typeof tool.execute, 'function')
+  }
   assert.equal(projectionRegistered.key, 'deepseekRubCost')
   assert.equal(projectionRegistered.wire.summary, false)
-  assert.equal(disposed, false)
+  assert.equal(typeof sessionListener, 'function')
+  const initialView = projectionRegistered.wire.view(projectionRegistered.init())
+  assert.equal(initialView.balance.status, 'ready')
+  assert.ok(Math.abs(initialView.balance.total_rub - 100 * RATE.CNY_to_RUB) < 1e-9)
+  assert.equal(initialView.exchange_rate.USD_to_RUB, 83.0028)
+  assert.equal(disposed, 0)
   for (const dispose of disposers) dispose()
-  assert.equal(disposed, true)
+  assert.equal(disposed, 2)
 })
