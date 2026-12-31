@@ -1,8 +1,29 @@
 {
   "name": "@local/deepseek-rub-cost",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "Estimates DeepSeek token costs and account balance in RUB at official Bank of Russia rates, with session spend and balance indicators for DSH.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AlexandrovskiyYu/deepseek-rub-cost.git"
+  },
+  "homepage": "https://github.com/AlexandrovskiyYu/deepseek-rub-cost#readme",
+  "bugs": {
+    "url": "https://github.com/AlexandrovskiyYu/deepseek-rub-cost/issues"
+  },
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "rub",
+    "ruble",
+    "cny",
+    "bank-of-russia",
+    "cost-tracker",
+    "token-usage"
+  ],
   "type": "module",
   "exports": {
     ".": "./index.js",
@@ -19,6 +40,9 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
+    "README.ru.md",
+    "LICENSE",
+    "docs",
     "test/*.js",
     "scripts/*.mjs"
   ],

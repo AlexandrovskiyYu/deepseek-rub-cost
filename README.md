@@ -1,88 +1,106 @@
-# Стоимость DeepSeek в рублях для DSH
+# DeepSeek spend and balance in RUB for DeepSeek Harness
 
-Плагин добавляет в DeepSeek Harness инструменты и показатели для сверки расходов DeepSeek в рублях:
+**English** | [Русский](README.ru.md)
 
-- инструмент `token_cost_rub`, который считает стоимость переданного расхода токенов в юанях (CNY) и пересчитывает её в российские рубли по официальному курсу Банка России;
-- инструмент `deepseek_account_balance`, который получает через штатный сервис DSH баланс пополняемого и бонусного кошельков аккаунта DeepSeek, пересчитывает остаток в рубли и сопоставляет его с расходом текущей сессии;
-- показатели **«Расход»** и **«Остаток»** под полем ввода рядом со штатными счётчиками сессии. Расход обновляется по мере ответов модели; остаток — по данным аккаунта DeepSeek. По клику на любой показатель раскрывается общая сверка.
+[![Tests](https://github.com/AlexandrovskiyYu/deepseek-rub-cost/actions/workflows/tests.yml/badge.svg)](https://github.com/AlexandrovskiyYu/deepseek-rub-cost/actions/workflows/tests.yml)
+[![Latest release](https://img.shields.io/github/v/release/AlexandrovskiyYu/deepseek-rub-cost?display_name=tag&sort=semver)](https://github.com/AlexandrovskiyYu/deepseek-rub-cost/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2ea44f.svg)](LICENSE)
 
-## Что поддерживается
+![Illustrative preview: Spend and Balance pills and the reconciliation panel](docs/preview.png)
 
-Тарифы указаны в **CNY за 1 млн токенов**. Значения сверены с официальной страницей DeepSeek **31.12.2026**.
+A [DeepSeek Harness](https://github.com/deepseek-ai/DeepSeek-Harness) (DSH) plugin that turns token usage into a clear ruble estimate and reconciles it with the balance of your signed-in DeepSeek account.
 
-| Модель | Статус | Период | Вход, cache hit | Вход, cache miss | Выход |
+It adds:
+
+- **`token_cost_rub`** — price a given token usage in CNY and convert it to RUB using the official Bank of Russia rate;
+- **`deepseek_account_balance`** — refresh the signed-in DeepSeek wallet balance through DSH and compare it with the current session spend;
+- **Spend** and **Balance** pills beneath the composer, with a click-open reconciliation panel for tokens, models, tariffs, rates and balance details.
+
+The illustration above is a design preview with fictional figures. The plugin UI itself uses the active DSH theme and locale.
+
+## Supported models
+
+Prices are in **CNY per 1,000,000 tokens**, checked against the official DeepSeek page on **2026-12-31**.
+
+| Model | Status | Tier | Cache-hit input | Cache-miss input | Output |
 |---|---|---|---:|---:|---:|
-| `deepseek-flash` | действующая | `off_peak` (по умолчанию) | 0,02 | 1 | 4 |
-| `deepseek-flash` | действующая | `peak` | 0,04 | 2 | 8 |
-| `deepseek-v4-pro` | действующая | `off_peak` (по умолчанию) | 0,15 | 4,5 | 13,5 |
-| `deepseek-v4-pro` | действующая | `peak` | 0,3 | 9 | 27 |
-| `deepseek-chat` | выведена 24.07.2026 | исторический тариф | 0,02 | 1 | 2 |
-| `deepseek-reasoner` | выведена 24.07.2026 | исторический тариф | 0,02 | 1 | 2 |
+| `deepseek-flash` | current | `off_peak` (default) | 0.02 | 1 | 4 |
+| `deepseek-flash` | current | `peak` | 0.04 | 2 | 8 |
+| `deepseek-v4-pro` | current | `off_peak` (default) | 0.15 | 4.5 | 13.5 |
+| `deepseek-v4-pro` | current | `peak` | 0.3 | 9 | 27 |
+| `deepseek-chat` | retired 2026-07-24 | last published | 0.02 | 1 | 2 |
+| `deepseek-reasoner` | retired 2026-07-24 | last published | 0.02 | 1 | 2 |
 
-### Почему в таблице четыре модели
+### Why the retired names are still accepted
 
-В исходной задаче примером названы `deepseek-chat` и `deepseek-reasoner`. По [официальному changelog DeepSeek](https://api-docs.deepseek.com/updates/) эти имена были выведены из API **24.07.2026**. На [актуальной странице тарифов](https://api-docs.deepseek.com/zh-cn/quick_start/pricing) теперь опубликованы только `deepseek-flash` и `deepseek-v4-pro` (цены за 1 млн токенов, в юанях для китайской версии страницы).
+DeepSeek's [change log](https://api-docs.deepseek.com/updates/) marks `deepseek-chat` and `deepseek-reasoner` as retired on **2026-07-24**. The current [pricing page](https://api-docs.deepseek.com/zh-cn/quick_start/pricing) lists `deepseek-flash` and `deepseek-v4-pro` only.
 
-Плагин сохраняет совместимость с двумя именами из задания, но не выдаёт их за действующие:
+For compatibility, the plugin still accepts the two retired names, but labels their results as **historical**:
 
-- для `deepseek-chat` и `deepseek-reasoner` используется последний опубликованный тариф (0,02 / 1 / 2 CNY). Это **историческая оценка**, а не текущая цена API; `pricing_period` для них игнорируется;
-- для действующих моделей используются актуальные тарифы с разбиением на `off_peak` и `peak`.
+- they use the last published tariff (0.02 / 1 / 2 CNY per 1M tokens) and ignore `pricing_period`;
+- current models use their published peak/off-peak tariffs.
 
-Последний исторический тариф для выведенных имён взят из публичной [сводки истории цен DeepSeek](https://github.com/QingYe317/DeepSeek-API-Price-History) и не заменяет официальную страницу тарифов.
+The historical tariff is taken from a public [DeepSeek price history](https://github.com/QingYe317/DeepSeek-API-Price-History); it does not replace the official pricing page.
 
-## Установка
+## Installation
 
-Плагин уже установлен в профиль `desktop` этого DSH. Для установки в другой профиль откройте **Plugins → Add plugin** и выберите локальный каталог `F:\DSH plugins\deepseek-rub-cost`.
+Requirements: a DSH profile that provides `tools` and `sessionProjections` (the desktop profile does). The package has no build step, no npm dependencies and no install scripts.
 
-Пакет не требует сборки, зависимостей или установочных скриптов. После установки и включения плагина инструменты `token_cost_rub` и `deepseek_account_balance` доступны агенту в новых шагах и новых сессиях. Кнопка «Остаток» и вход в панель сверки доступны сразу после получения проекции, даже в пустой сессии без расхода; сумма остатка появляется после успешного чтения баланса аккаунта. Кнопка «Расход» появляется после первого оплачиваемого ответа.
+1. Download the ZIP from the [latest release](https://github.com/AlexandrovskiyYu/deepseek-rub-cost/releases/latest).
+2. Extract it.
+3. Open **Plugins → Add plugin** in DSH and choose the extracted directory. You can also clone this repository and choose its directory there.
 
-## Показатели расхода и остатка в интерфейсе
+After the plugin is enabled, the two tools are available to the agent and the indicators appear in the composer area. The balance pill appears as soon as the projection reaches the page, even in an empty session; the spend pill appears after the first billable assistant response.
 
-Показатели встроены в штатный нижний док композера (`conversation.composer.dock`) и выглядят как компактные строки с иконками, например **«Расход ≈ 70,00 ₽»** и **«Остаток ≈ 500,00 ₽»**. Расход привязан к текущей сессии. Остаток — общий для всего аккаунта DeepSeek, поэтому в панели явно написано, что эти величины имеют разный охват.
+## Spend and balance indicators
 
-Что происходит автоматически:
+Both indicators live in DSH's session composer dock (`conversation.composer.dock`), beside the built-in statistics:
 
-- токены и модель берутся из уже записанных событий `assistant/message` и `assistant/attempt`; повторные и промежуточные выборки того же шага заменяются, а не суммируются дважды;
-- `inputTokens` считается входом без кэша, `cacheReadTokens` — попаданием в кэш, `cacheWriteTokens` — входом без кэша, `outputTokens` — выходом;
-- для `deepseek-flash` и `deepseek-v4-pro` тариф `peak` или `off_peak` выбирается по времени события в Пекине, с учётом выходных и официальных праздников Китая;
-- для `deepseek-chat` и `deepseek-reasoner` применяется исторический тариф, а в расшифровке они помечаются как `исторический`;
-- общий итог пересчитывается в рубли по последнему успешно полученному курсу ЦБ РФ.
+- **Spend ≈ 70.00 ₽** — an estimate for this session only;
+- **Balance ≈ 480.00 ₽** — the remaining account balance, shared by the whole account.
 
-По клику на любую из двух кнопок открывается одна портальная панель **«Расход и баланс»** с двумя разделами:
+Clicking either pill opens the same **Spend and balance** panel:
 
-- **«Аккаунт DeepSeek»** — остаток на аккаунте в рублях, пополняемый и ненулевой бонусный остаток, время проверки баланса;
-- **«Эта сессия»** — оценка расхода, полное число токенов, разбивка на вход, кэш и выход, стоимость в CNY и RUB, группа «модель + тариф», курсы CNY и USD.
+- **DeepSeek account** — total account balance, recharge balance, non-zero bonus balance, balance check time and, for stale data, the rate source used;
+- **This session** — estimated spend, token totals, input/cache/output split, CNY cost, CNY and USD rates, and a per-model/per-tier breakdown.
 
-В шапке панели обе величины подписаны отдельно — «Расход ≈ …» и «Остаток ≈ …» — поэтому открытие панели с кнопки остатка не показывает расход как безымянный общий итог. Внизу панели указаны источник курса ЦБ, дата сверки тарифов и примечание об охвате: баланс общий для аккаунта, расход — только по текущей сессии. Панель закрывается по Escape, клику вне неё или повторному нажатию на показатель.
+The header labels the two amounts separately, and the footer explains that the account balance is account-wide while spend covers only this session. The panel closes on Escape, an outside click, or a second click on either pill.
 
-### Как получается остаток
+### Spend calculation
 
-Плагин не читает и не запрашивает токены аккаунта. Он вызывает штатный Host-метод `deepseekAccount.getBalance()` из DSH, который уже владеет входом в DeepSeek и возвращает только спроецированные кошельки:
+- Usage is read from the session's recorded `assistant/message` and `assistant/attempt` events. Repeated or intermediate samples for the same step replace each other instead of being counted twice.
+- `inputTokens` is uncached input, `cacheReadTokens` is cache-hit input, `cacheWriteTokens` is treated as cache-miss input, and `outputTokens` is output.
+- For `deepseek-flash` and `deepseek-v4-pro`, the `peak` or `off_peak` tier is chosen from the event's Beijing timestamp, including weekends and official Chinese public holidays.
+- Retired names use their historical standard tariff and are labelled `historical`.
+- The total is converted to RUB at the latest successful CBR rate.
 
-- `normal_wallets` — пополняемый остаток;
-- `bonus_wallets` — бонусный остаток;
-- каждая запись содержит валюту `CNY` или `USD` и десятичную строку баланса.
+The Chinese holiday calendar contains the official ranges for **2026 and 2027**. Events outside those years use only the weekday/time rule: Monday–Friday, 09:00–12:00 and 14:00–18:00 Beijing time. The indicator reprices all events at **current** tariffs, so older sessions are approximations rather than historical bills. Models outside the tariff catalogue are never given a guessed price; they are shown as unpriced, and a partial spend is marked with `*`.
 
-Каждый кошелёк пересчитывается по официальному курсу ЦБ для его валюты: `CNY→RUB` или `USD→RUB`. Если для валюты кошелька курса нет, его рублёвая стоимость остаётся неизвестной, а не подменяется догадкой. Если часть кошельков не удалось пересчитать, общий остаток в рублях не показывается как точный; в панели появляется предупреждение.
+Rates are loaded when the plugin activates. If the CBR is temporarily unavailable, the UI shows “rate unavailable” and retries every five minutes. Successful CNY and USD rates are shared by the tools, balance conversion and UI through a six-hour in-memory cache. When a refresh finishes after the last session event, the new view is picked up at the next session event or check.
 
-Статусы баланса:
+### Account balance
 
-- `ready` — баланс получен и пересчитан;
-- `stale` — последнее обновление не удалось, поэтому показан последний успешный остаток; сумма и кнопка помечаются звёздочкой, в панели указано время последней успешной проверки и отдельный источник курса, по которому этот остаток был пересчитан;
-- `signed-out` — вход в DeepSeek не выполнен; остаток недоступен, панель предлагает войти;
-- `failed` — сервис аккаунта не отдал баланс; прежний успешный остаток, если он был, сохраняется как `stale`;
-- `unavailable` — сервис аккаунта отсутствует в профиле;
-- `loading` — первый запрос ещё выполняется.
+The plugin calls DSH's Host-side `deepseekAccount.getBalance()` method, which owns the DeepSeek sign-in and returns only the projected wallets. The plugin never reads or stores account tokens. Each wallet has a currency (`CNY` or `USD`) and a decimal balance string:
 
-Кнопка «Остаток» остаётся в доке в любом состоянии: при успешном чтении она показывает сумму, при загрузке — «Остаток загружается…», без входа — «Остаток: войдите», при ошибке или отсутствии сервиса — «Остаток недоступен», а без курса для готового баланса — «Остаток: курс недоступен». Нажатие в любом из этих состояний открывает панель с объяснением. Баланс обновляется при активации плагина, при событиях сессии (не чаще раза в 10 секунд), по таймеру раз в 5 минут и принудительно при вызове инструмента `deepseek_account_balance`. Если запрос завершился уже после последнего события сессии, новое значение появится в интерфейсе при следующем событии или следующей проверке. Время последней успешной проверки всегда указано в панели.
+- `normal_wallets` — recharge balance;
+- `bonus_wallets` — bonus balance.
 
-Календарь праздников Китая содержит официальные диапазоны для 2026 и 2027 годов. Для событий вне этих лет используется только правило «понедельник–пятница, 09:00–12:00 и 14:00–18:00 по Пекину». Показатель применяет **текущие** тарифы ко всем событиям сессии; старые сессии, относящиеся к прошлым периодам действия цен, пересчитываются по нынешним тарифам и являются приблизительной оценкой. Модели вне каталога не получают выдуманную цену: они показываются отдельной строкой «не оценено». Если в сессии есть и оценённые, и неизвестные модели, сумма по оценённым моделям в свёрнутой кнопке помечается звёздочкой, а расшифровка предупреждает, что часть расхода не оценена.
+Each wallet is converted using the official CBR rate for its currency. If a currency has no available rate, that wallet stays unpriced instead of receiving a fabricated value; an incomplete total is never presented as exact.
 
-Курсы для показателей загружаются при активации плагина; если ЦБ временно недоступен, показатель сначала показывает «курс недоступен», а плагин повторяет попытку каждые 5 минут. Успешные курсы CNY и USD разделяются между инструментами, балансом и интерфейсом через шестичасовой кэш. После обновления курсов новое представление применяется к следующему событию сессии.
+Statuses:
 
-## Вызов
+- `ready` — balance received and converted;
+- `stale` — the latest refresh failed; the last successful balance is still shown with `*`, the last check time and its original rate source;
+- `signed-out` — DeepSeek sign-in is required;
+- `failed` — the account service did not return a balance (a previous successful snapshot, if any, becomes `stale`);
+- `unavailable` — the account service is absent from the profile;
+- `loading` — the first request is still in progress.
 
-Инструмент не читает журнал сессии сам: количество токенов и модель нужно передать явно.
+The Balance pill is present in every state: it shows an amount, “Balance: rate unavailable”, “Balance is loading…”, “Balance: sign in” or “Balance unavailable”. Clicking it always opens the explanatory panel. Balance is refreshed on activation, on session events (at most once every 10 seconds), by a five-minute timer, and on demand from `deepseek_account_balance`. If a refresh completes after the last session event, the value appears at the next event or check. The panel always shows the last successful check time.
+
+## `token_cost_rub`
+
+The tool does not read the session log by itself: token counts and the model are explicit inputs.
 
 ```json
 {
@@ -95,38 +113,38 @@
 }
 ```
 
-| Параметр | Обязателен | Смысл |
+| Parameter | Required | Meaning |
 |---|---|---|
-| `prompt_tokens` | да | Все входные токены запроса, включая кэшированные и некэшированные |
-| `completion_tokens` | да | Выходные токены |
-| `model` | да | `deepseek-flash`, `deepseek-v4-pro`, `deepseek-chat` или `deepseek-reasoner` |
-| `prompt_cache_hit_tokens` | нет | Входные токены, обслуженные из кэша |
-| `prompt_cache_miss_tokens` | нет | Входные токены без попадания в кэш |
-| `pricing_period` | нет | `off_peak` (по умолчанию) или `peak`; влияет только на действующие модели |
+| `prompt_tokens` | yes | All input tokens, including cached and uncached prompt tokens |
+| `completion_tokens` | yes | Output tokens |
+| `model` | yes | `deepseek-flash`, `deepseek-v4-pro`, `deepseek-chat` or `deepseek-reasoner` |
+| `prompt_cache_hit_tokens` | no | Input tokens served from cache |
+| `prompt_cache_miss_tokens` | no | Input tokens not served from cache |
+| `pricing_period` | no | `off_peak` (default) or `peak`; ignored by retired models |
 
-### Правила расчёта
+### Rules
 
-- Токены должны быть неотрицательными целыми числами.
-- Если переданы оба поля кэша, их сумма должна точно равняться `prompt_tokens`; иначе вызов завершается ошибкой.
-- Если передано только одно поле кэша, второе вычисляется как дополнение до `prompt_tokens`.
-- Если не передано ни одного поля кэша, все входные токены считаются `cache miss`.
-- `pricing_period="peak"` действует в понедельник–пятницу с 09:00 до 12:00 и с 14:00 до 18:00 по пекинскому времени, кроме официальных праздников Китая; в остальное время действует `off_peak`.
-- Инструмент `token_cost_rub` **не определяет период автоматически**. Если расчёт относится к пиковому времени, передайте `pricing_period="peak"`; без него используется `off_peak`. Автоматический выбор периода по времени события работает только в показателе интерфейса.
+- Token values must be non-negative integers.
+- If both cache fields are present, their sum must equal `prompt_tokens` exactly; otherwise the call fails.
+- If only one cache field is present, the other is derived as the remainder of `prompt_tokens`.
+- If neither cache field is present, all input tokens are treated as cache misses.
+- `pricing_period="peak"` applies Monday–Friday, 09:00–12:00 and 14:00–18:00 Beijing time, excluding Chinese public holidays; all other times are off-peak.
+- `token_cost_rub` does **not** choose the period automatically. The UI indicator is the part that selects it from each event's timestamp.
 
-Формулы:
+Formulas:
 
 ```text
-prompt_CNY = (hit_токены × цена_hit + miss_токены × цена_miss) / 1 000 000
-completion_CNY = completion_токены × цена_output / 1 000 000
+prompt_CNY = (hit_tokens × hit_price + miss_tokens × miss_price) / 1,000,000
+completion_CNY = completion_tokens × output_price / 1,000,000
 total_CNY = prompt_CNY + completion_CNY
 RUB = CNY × CNY_to_RUB
 ```
 
-Промежуточные суммы не округляются до копеек; в JSON удаляется только двоичный шум плавающей точки.
+Values are not rounded to kopecks; only binary floating-point noise is removed from the JSON.
 
-## Результат
+### Result
 
-Успешный вызов возвращает ровно четыре верхнеуровневых поля:
+A successful call returns exactly four top-level fields:
 
 ```json
 {
@@ -153,18 +171,11 @@ RUB = CNY × CNY_to_RUB
 }
 ```
 
-Это реальный результат проверки на 31.12.2026. `updated_at` — момент получения курса плагином в формате ISO 8601 UTC; дата действия курса ЦБ РФ указана в `source`. После JSON могут добавляться текстовые примечания:
+`updated_at` is when the plugin fetched the rate (ISO 8601 UTC); the CBR effective date is in `source`. After the JSON, the tool may add plain-text notes about a default off-peak tier, a historical model, or an omitted/derived cache split. The first text block remains machine-readable JSON.
 
-- для действующих моделей без `pricing_period` — что использован `off_peak`, с расписанием пиковых окон и напоминанием, что период не определяется автоматически;
-- для `deepseek-chat`/`deepseek-reasoner` — предупреждение об исторической оценке;
-- если оба cache-поля опущены — что все входные токены учтены как `cache miss`;
-- если передано только одно cache-поле — что второе вычислено из `prompt_tokens`.
+## `deepseek_account_balance`
 
-Машиночитаемым остаётся первый текстовый блок с JSON; набор ключей в нём не меняется.
-
-## Сверка с балансом аккаунта
-
-Инструмент `deepseek_account_balance` не принимает параметров. Он принудительно обновляет баланс через DSH и возвращает:
+This tool takes no parameters. It forces a balance refresh through DSH and returns `checked_at`, `account_balance`, `session_spend` and `exchange_rate`.
 
 ```json
 {
@@ -211,50 +222,56 @@ RUB = CNY × CNY_to_RUB
 }
 ```
 
-Числа в примере условные. `account_balance` — остаток кошельков аккаунта; `session_spend` — оценка расхода только той сессии, из которой вызван инструмент. Если в сессии встречается модель вне каталога DeepSeek, `session_spend.partial` становится `true`, а `unpriced.models` и `unpriced.tokens` показывают, что именно не вошло в денежную сумму; токены в `session_spend.tokens` при этом остаются полными. API аккаунта не предоставляет историю всех списаний, поэтому «потрачено» здесь означает расход текущей сессии по тарифам DeepSeek, а не пожизненную сумму расходов аккаунта. Для сверки с официальным балансом используйте `checked_at`, `updated_at` и статус `ready`/`stale`.
+Figures above are synthetic. `account_balance` is the remaining account balance. `session_spend` is an estimate for the session that called the tool, not lifetime account spending. If a model is outside the DeepSeek catalogue, `session_spend.partial` is `true` and `unpriced.models` / `unpriced.tokens` show what was excluded from the monetary amount; the token total stays complete. The account API does not expose a full history of all charges, so “spent” here means the current session priced at DeepSeek tariffs, not a lifetime account expense total.
 
-## Курсы CNY→RUB и USD→RUB
+## CNY→RUB and USD→RUB rates
 
-Источник — официальный ежедневный XML Банка России: <https://www.cbr.ru/scripts/XML_daily.asp>. Плагин:
+Source: the official Bank of Russia daily XML feed, <https://www.cbr.ru/scripts/XML_daily.asp>. The plugin:
 
-- декодирует XML в windows-1251, находит валюты `CNY` и `USD` и делит `Value` на `Nominal`, поэтому корректно работает и при номинале, отличном от 1;
-- проверяет дату, положительность и числовой формат котировки;
-- кэширует успешные курсы в памяти на 6 часов;
-- делает HTTPS-запрос с таймаутом 8 секунд при пустом или устаревшем кэше (при активации плагина начальный запрос ограничен 3 секундами, чтобы не задерживать загрузку интерфейса);
-- если обновление не удалось, но прошлый успешный курс моложе 72 часов, возвращает его с явной пометкой «резервный кэш, ЦБ РФ временно недоступен»;
-- если курса ещё не было или резервный кэш слишком стар, завершает вызов ошибкой. Встроенного или зашитого курса нет.
+- decodes the XML as windows-1251 and looks up both `CNY` and `USD`, dividing `Value` by `Nominal` (so non-unit nominals work);
+- validates the date, positivity and numeric format;
+- caches successful rates in memory for six hours;
+- uses HTTPS with an 8-second timeout on an empty/expired cache (the plugin's initial lookup is limited to 3 seconds so UI activation is not held up);
+- on refresh failure, may return a previous successful rate for up to 72 hours, explicitly marked as a reserve cache;
+- fails if no fresh or usable rate exists; there is no hard-coded exchange rate.
 
-Инструмент `token_cost_rub` по-прежнему возвращает в `exchange_rate` только CNY-курс и три обязательных поля. Курс USD используется для кошельков аккаунта и отображается в панели сверки. Количество токенов, баланс и данные сессии на сайт ЦБ не отправляются. Плагин не читает и не сохраняет токены аккаунта, не меняет профиль и не создаёт файлов.
+`token_cost_rub` still returns only the CNY rate in its four-field `exchange_rate` object. The USD rate is used for account wallets and shown in the reconciliation panel. Token counts, balances and session data are not sent to the CBR. The plugin does not read or save account tokens, does not change the profile and does not create files.
 
-## Ограничения
+## Limitations
 
-- Это оценка стоимости только токенов моделей. Search API, Fetch API, OCR, TTS и ASR не учитываются.
-- Официальный счёт DeepSeek и списанная сумма могут отличаться из-за округления, изменения тарифов, праздничного календаря и правил биллинга.
-- Тарифы зашиты в `lib/pricing.js` и не загружаются автоматически с сайта DeepSeek. После изменения цен файл нужно обновить.
-- Показатель интерфейса — оценка по текущим тарифам: он не восстанавливает исторические цены прошлых периодов и не учитывает Search/Fetch, OCR и голосовые API.
-- Праздничный календарь показателя содержит 2026 и 2027 годы; после 2027 года его нужно дополнить официальными датами.
-- Баланс аккаунта доступен только при входе в DeepSeek и только через сервис аккаунта DSH. Плагин не показывает историю всех списаний аккаунта: расход в панели относится только к текущей сессии.
-- Остаток может отличаться от официального на момент чтения из-за задержки Platform, других сессий и устройств, а также из-за времени между проверками. Если обновить баланс не удалось, интерфейс явно показывает последний успешный остаток как `stale`.
-- Автоматически пересчитываются только кошельки в поддерживаемых валютах `CNY` и `USD`. Кошелёк в другой валюте остаётся с неопределённой рублёвой стоимостью.
-- Плагин не поддерживает временные псевдонимы `deepseek-v4-flash` и `deepseek-v4-flash-vision-exp`, которые DeepSeek может маршрутизировать на Flash: используйте официальное имя `deepseek-flash`.
-- Курс ЦБ РФ — официальный курс для учёта, а не курс конкретного банка или платёжной системы.
+- This is an estimate of model-token costs. Search API, Fetch API, OCR, TTS and ASR are not included.
+- Official DeepSeek bills may differ because of rounding, tariff changes, holiday rules and billing policies.
+- Tariffs are embedded in `lib/pricing.js` and are not fetched from DeepSeek automatically. Update that file when prices change.
+- The UI reprices all session events at current tariffs; it does not reconstruct old tariff periods and does not cover Search/Fetch, OCR or voice APIs.
+- The Chinese holiday calendar covers 2026 and 2027; add official dates for later years.
+- The account balance is available only when signed in to DeepSeek and only through DSH's account service. The plugin does not show lifetime account spending.
+- The balance can differ from the official value at the moment of reading because of Platform delay, other sessions/devices, or the time since the last refresh. A failed refresh is explicitly labelled `stale`.
+- Only `CNY` and `USD` wallets can be converted automatically. A wallet in another currency stays unpriced.
+- Temporary aliases `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are not supported; use the official name `deepseek-flash`.
+- The CBR rate is an official accounting rate, not a bank or payment-provider cash rate.
 
-## Разработка и проверка
+## Development and verification
 
-Требуется Node.js 20+; зависимостей нет.
+Requires Node.js 20+ for the test suite; there are no npm dependencies.
 
 ```powershell
 node --test
 node scripts/check-live.mjs
 ```
 
-Первый запуск — 80 автотестов: тарифы, cache hit/miss, валютная конвертация, валидация, парсинг и кэширование курсов ЦБ, регистрация обоих Host-инструментов, полнота примечаний, праздничный календарь, свёртка реальных событий расхода, замена повторных выборок, регистрация проекции, состояния баланса `ready`/`stale`/`signed-out`/`failed`/`unavailable`, а также рендеринг клиентской панели на русском и английском без браузера, включая пустую сессию с готовым балансом. Второй запуск делает реальный запрос к ЦБ РФ и печатает результат расчёта. Для живой проверки баланса вызовите инструмент `deepseek_account_balance` в DSH. В окружении DSH, где `node` отсутствует в `PATH`, используйте встроенный Node из runtime-зависимостей DSH.
+The first command runs **80 tests**: tariffs, cache hit/miss, currency conversion, validation, CBR parsing/caching, both Host tools, notes, the holiday calendar, the session-usage fold, retry replacement, projection registration, balance states (`ready`/`stale`/`signed-out`/`failed`/`unavailable`), and browser-free rendering of the client panel in Russian and English, including an empty session with a ready balance. The second performs a live CBR request and prints a calculated result. For a live balance check, call `deepseek_account_balance` in DSH.
 
-## Источники
+GitHub Actions runs the same `node --test` suite on every push and pull request. If `node` is not on `PATH` in a DSH environment, use the bundled Node from DSH's runtime dependencies.
 
-- [DeepSeek API — модели и цены (CNY)](https://api-docs.deepseek.com/zh-cn/quick_start/pricing)
-- [DeepSeek API — changelog и вывод старых имён](https://api-docs.deepseek.com/updates/)
-- [Банк России — ежедневный XML курсов](https://www.cbr.ru/scripts/XML_daily.asp)
-- [DeepSeek API Price History — исторические тарифы (третья сторона)](https://github.com/QingYe317/DeepSeek-API-Price-History)
-- [Праздники Китая в 2026 году — официальное уведомление](https://www.gov.cn/gongbao/2025/issue_12406/202511/content_7048922.html)
-- [Праздники Китая в 2027 году — официальное уведомление](https://www.gov.cn/gongbao/2026/issue_13106/202611/content_7086651.html)
+## Sources
+
+- [DeepSeek API — models and pricing (CNY)](https://api-docs.deepseek.com/zh-cn/quick_start/pricing)
+- [DeepSeek API — change log and retirement of old model names](https://api-docs.deepseek.com/updates/)
+- [Bank of Russia — daily XML exchange rates](https://www.cbr.ru/scripts/XML_daily.asp)
+- [DeepSeek API Price History — historical tariffs (third party)](https://github.com/QingYe317/DeepSeek-API-Price-History)
+- [Chinese public holidays in 2026 — official notice](https://www.gov.cn/gongbao/2025/issue_12406/202511/content_7048922.html)
+- [Chinese public holidays in 2027 — official notice](https://www.gov.cn/gongbao/2026/issue_13106/202611/content_7086651.html)
+
+## License
+
+[MIT](LICENSE)
