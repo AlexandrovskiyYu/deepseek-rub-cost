@@ -24,7 +24,7 @@ const RATE_REFRESH_POLL_MS = 5 * 60 * 1000
 const BALANCE_REFRESH_POLL_MS = 5 * 60 * 1000
 const BALANCE_REFRESH_MIN_INTERVAL_MS = 10 * 1000
 const BALANCE_STARTUP_WAIT_MS = 1_500
-const PLUGIN_VERSION = '1.2.1'
+const PLUGIN_VERSION = '1.1.0'
 const BALANCE_EVENT_TYPES = new Set([
   'turn/start',
   'turn/end',

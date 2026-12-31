@@ -106,9 +106,9 @@ test('null, failed and malformed account outcomes map to signed-out or failed st
 })
 
 test('accountClientMetadata carries no credential and reports the UTC offset in seconds', () => {
-  const metadata = accountClientMetadata({ version: '1.2.1', locale: 'ru' })
+  const metadata = accountClientMetadata({ version: '1.1.0', locale: 'ru' })
   assert.deepEqual(Object.keys(metadata).sort(), ['locale', 'timezoneOffsetSeconds', 'version'])
-  assert.equal(metadata.version, '1.2.1')
+  assert.equal(metadata.version, '1.1.0')
   assert.equal(metadata.locale, 'ru')
   assert.equal(metadata.timezoneOffsetSeconds, -new Date().getTimezoneOffset() * 60)
 })

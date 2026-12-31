@@ -1,6 +1,6 @@
 {
   "name": "@local/deepseek-rub-cost",
-  "version": "1.2.1",
+  "version": "1.1.0",
   "private": true,
   "description": "Estimates DeepSeek token costs and account balance in RUB at official Bank of Russia rates, with session spend and balance indicators for DSH.",
   "license": "MIT",
