@@ -1,0 +1,4 @@
+- insert:
+    - id: deepseek-rub-cost
+      name: '@local/deepseek-rub-cost'
+      config: {}
